@@ -1,0 +1,10 @@
+{
+  "recommendations": [
+    "esbenp.prettier-vscode",
+    "dbaeumer.vscode-eslint",
+    "prasadmuley.weaviate-studio",
+    "mikestead.dotenv",
+    "stkb.rewrap",
+    "postman.postman-for-vscode"
+  ]
+}
