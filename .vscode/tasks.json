@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "TypeScript Watch Build",
+      "type": "shell",
+      "command": "npx",
+      "args": ["tsc", "--watch"],
+      "isBackground": true,
+      "problemMatcher": ["$tsc"],
+      "group": "build"
+    }
+  ]
+}
