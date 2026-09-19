@@ -1,6 +1,6 @@
 {
   "editor.tabSize": 2,
-  "workbench.colorTheme": "Light 2026",
+  "workbench.colorTheme": "Dark 2026",
   "[json]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
@@ -14,9 +14,14 @@
     "source.fixAll.eslint": "explicit",
     "source.organizeImports": "explicit"
   },
-  "eslint.validate": ["javascript", "typescript"],
+  "eslint.validate": [
+    "javascript",
+    "typescript"
+  ],
   "eslint.lintTask.enable": true,
-  "editor.rulers": [120],
+  "editor.rulers": [
+    120
+  ],
   "rewrap.wrappingColumn": 120,
   "rewrap.wholeComment": true,
   "rewrap.autoWrap.enabled": false,
