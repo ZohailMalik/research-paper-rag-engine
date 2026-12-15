@@ -100,10 +100,14 @@ This library orchestrates the complete retrieval and generation workflow.
 The public API accepts a natural language question.
 
 ```ts
-ask(query: string, limit?: number): Promise<RagAnswer>
+ask(
+  query: string,
+  limit?: number,
+  documentId?: string,
+): Promise<RagAnswer>
 ```
 
-Before retrieval begins, the library validates that the query is a non-empty string.
+Before retrieval begins, the library validates that the query is a non-empty string. When a `documentId` is provided, retrieval is restricted to that indexed document.
 
 Invalid queries are rejected immediately.
 

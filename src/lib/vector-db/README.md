@@ -260,10 +260,24 @@ Stores semantic chunks together with their embeddings.
 ## Search
 
 ```ts
-search(query: string, limit?: number): Promise<StoredChunk[]>
+search(
+  query: string,
+  limit?: number,
+  documentId?: string,
+): Promise<(StoredChunk & { distance: number | undefined })[]>
 ```
 
-Performs semantic vector search and returns the most relevant chunks.
+Performs semantic vector search and returns the most relevant chunks. When `documentId` is supplied, results are filtered to that document.
+
+---
+
+## List Documents
+
+```ts
+listDocuments(): Promise<StoredDocument[]>
+```
+
+Groups stored chunks by document ID and returns each indexed document's source, title, and chunk count.
 
 ---
 

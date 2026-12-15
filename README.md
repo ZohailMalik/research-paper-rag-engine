@@ -35,6 +35,9 @@ The architecture follows a **library-first design**, where every stage of the pi
 - Content hash based document deduplication
 - Context-grounded answer generation
 - Source-aware responses
+- Single-page PDF upload, paper selection, and question answering
+- Paper-scoped retrieval with full-width answers and matched passages
+- Mathematical answer rendering with KaTeX
 - Modular library architecture
 
 ---
@@ -209,6 +212,18 @@ Grounded Answer
 
 # REST API
 
+## RAG Interface
+
+Start the application and open `http://localhost:5000` to upload PDFs, choose an indexed paper, and ask questions from the same page. Retrieval is scoped to the selected paper. The answer and matched passages appear in full-width sections below the upload, paper-selection, and question panels, keeping the workspace layout stable while results load. Mathematical expressions in answers are rendered with KaTeX. Uploads must be PDFs no larger than 15 MB.
+
+## List Indexed Papers
+
+```
+GET /ai/documents
+```
+
+Returns the indexed PDF source name, document ID, title, and chunk count. The RAG interface uses this list to populate the paper selector.
+
 ## Health Check
 
 ```
@@ -221,16 +236,11 @@ Returns the application health status.
 
 ## Ingest Research Paper
 
-```
-POST /ai/ingest
-```
-
-Processes the configured PDF and stores semantic chunks inside Weaviate.
-
-Example
+Upload a PDF using `POST /ai/ingest` (multipart field name: `file`). The endpoint accepts one PDF at a time, up to 15 MB. Uploaded PDFs are kept in the app-root `uploads/` directory using their SHA-256 document IDs as filenames.
 
 ```bash
-curl -X POST http://localhost:5000/ai/ingest
+curl -X POST http://localhost:5000/ai/ingest \
+  -F "file=@path/to/your-paper.pdf"
 ```
 
 ---
@@ -248,6 +258,7 @@ curl -X POST http://localhost:5000/ai/rag \
 -H "Content-Type: application/json" \
 -d '{
   "query":"What transport protocol does MQTT use?",
+  "documentId":"<selected-document-id>",
   "limit":5
 }'
 ```
@@ -357,22 +368,24 @@ npm run dev
 
 ---
 
-# Current Limitations
+# Available Capabilities
 
-- OCR currently processes a statically configured PDF.
-- The ingestion endpoint is not yet upload-based.
-- No authentication is implemented.
-- Metadata filtering is not currently supported.
+- Upload PDFs through the web interface or `POST /ai/ingest`; uploads are OCR-processed, chunked, and indexed.
+- Keep uploaded PDF originals in the app-root `uploads/` directory, named by document ID.
+- Index multiple PDFs and browse them through the paper selector or `GET /ai/documents`.
+- Scope semantic retrieval to the selected paper using its `documentId`.
+
+## Current Limitations
+
+- The API does not implement authentication or authorization.
 - Conversation history is not maintained between requests.
 
 ---
 
 # Future Improvements
 
-- Upload research papers through the API
-- Multi-document collections
 - Hybrid keyword + semantic search
-- Metadata filtering
+- Additional metadata filters
 - Streaming responses
 - Citation confidence scores
 - Research Assistant with conversational memory

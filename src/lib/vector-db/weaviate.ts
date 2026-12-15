@@ -38,6 +38,13 @@ export interface StoredChunk {
   chunk: Omit<Chunk, 'id'> & { chunkId: string };
 }
 
+export interface StoredDocument {
+  documentId: string;
+  source: string;
+  title: string;
+  chunkCount: number;
+}
+
 enum EWeaviateMode {
   Cloud = 'cloud',
   Local = 'local',
@@ -257,9 +264,16 @@ class VectorDb {
   public async search(
     queryText: string,
     limit = 5,
+    documentId?: string,
   ): Promise<(StoredChunk & { distance: number | undefined })[]> {
     if (typeof queryText !== 'string' || !queryText.trim()) {
       throw new Error('queryText must be a non-empty string.');
+    }
+    if (
+      documentId !== undefined &&
+      (typeof documentId !== 'string' || !documentId.trim())
+    ) {
+      throw new Error('documentId must be a non-empty string when provided.');
     }
 
     const client = await this.getClient();
@@ -269,12 +283,58 @@ class VectorDb {
     const result = await collection.query.nearVector(vector, {
       limit,
       returnMetadata: ['distance'],
+      ...(documentId
+        ? {
+            filters: collection.filter
+              .byProperty('documentId')
+              .equal(documentId),
+          }
+        : {}),
     });
 
     return result.objects.map((object) => ({
       ...this.toStoredChunk(object),
       distance: object.metadata?.distance,
     }));
+  }
+
+  /**
+   * Lists indexed documents by grouping stored chunks by documentId.
+   */
+  public async listDocuments(): Promise<StoredDocument[]> {
+    const client = await this.getClient();
+    const collection = client.collections.get(COLLECTION_NAME);
+    const documents = new Map<string, StoredDocument>();
+
+    for await (const object of collection.iterator()) {
+      const properties = object.properties as Record<string, unknown>;
+      const documentId = properties.documentId;
+      if (typeof documentId !== 'string' || !documentId) {
+        continue;
+      }
+
+      const metadata = properties.metadata as { source?: unknown } | undefined;
+      const source =
+        typeof metadata?.source === 'string' ? metadata.source : 'Untitled PDF';
+      const title =
+        typeof properties.title === 'string' ? properties.title : source;
+      const existing = documents.get(documentId);
+
+      if (existing) {
+        existing.chunkCount += 1;
+      } else {
+        documents.set(documentId, {
+          documentId,
+          source,
+          title,
+          chunkCount: 1,
+        });
+      }
+    }
+
+    return [...documents.values()].sort((a, b) =>
+      a.source.localeCompare(b.source),
+    );
   }
 
   /**

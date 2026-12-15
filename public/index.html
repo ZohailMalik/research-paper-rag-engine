@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Ask questions and explore answers grounded in your research papers."
+    />
+    <title>Research Paper RAG</title>
+    <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        background: #f5f7fb;
+        color: #172033;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 50% -18%, #dce8ff 0, transparent 48%),
+          #f5f7fb;
+      }
+
+      .shell {
+        width: min(100% - 32px, 1480px);
+        margin: 0 auto;
+        padding: 24px 0 36px;
+      }
+
+      header {
+        margin-bottom: 18px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+        color: #4c5f8d;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow::before {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #5278e8;
+        content: '';
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 6vw, 3.2rem);
+        letter-spacing: -0.055em;
+        line-height: 1.08;
+      }
+
+      .intro {
+        max-width: 650px;
+        margin: 7px 0 0;
+        color: #657087;
+        font-size: 1rem;
+        line-height: 1.65;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(280px, 0.82fr) minmax(0, 1.18fr);
+        align-items: stretch;
+        gap: 12px;
+      }
+
+      .right-stack {
+        display: grid;
+        min-width: 0;
+        align-content: start;
+        gap: 12px;
+      }
+
+      .panel {
+        border: 1px solid #e4e9f2;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 16px 48px rgb(36 53 89 / 8%);
+      }
+
+      .workspace-panel {
+        min-width: 0;
+        padding: 16px;
+      }
+
+      .upload-panel {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .upload-panel form {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+      }
+
+      .upload-panel .drop-zone {
+        flex: 1;
+      }
+
+      .workspace-panel form {
+        padding: 0;
+      }
+
+      .right-stack .workspace-panel {
+        align-self: start;
+      }
+
+      .panel-heading {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+
+      .step {
+        display: grid;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 auto;
+        place-items: center;
+        border: 1px solid #dfe7ff;
+        border-radius: 10px;
+        background: #f0f4ff;
+        color: #315bd6;
+        font-size: 0.82rem;
+        font-weight: 800;
+      }
+
+      .panel-heading h2 {
+        margin: 1px 0 2px;
+        font-size: 0.98rem;
+      }
+
+      .panel-heading p {
+        margin: 0;
+        color: #778197;
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+
+      form {
+        padding: 22px;
+      }
+
+      .workspace-panel form {
+        padding: 0;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 84px;
+        resize: vertical;
+        padding: 11px 12px;
+        border: 1px solid #dce2ed;
+        border-radius: 12px;
+        outline: none;
+        color: #172033;
+        font: inherit;
+        line-height: 1.5;
+        transition:
+          border-color 150ms ease,
+          box-shadow 150ms ease;
+      }
+
+      textarea::placeholder {
+        color: #9aa4b6;
+      }
+
+      textarea:focus {
+        border-color: #6685e8;
+        box-shadow: 0 0 0 4px rgb(82 120 232 / 13%);
+      }
+
+      select {
+        display: block;
+        width: 100%;
+        min-height: 46px;
+        padding: 0 38px 0 13px;
+        border: 1px solid #dce2ed;
+        border-radius: 10px;
+        outline: none;
+        background: #fff;
+        color: #26334b;
+        font: inherit;
+        font-size: 0.9rem;
+      }
+
+      select:focus {
+        border-color: #6685e8;
+        box-shadow: 0 0 0 4px rgb(82 120 232 / 13%);
+      }
+
+      .document-select-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 0;
+      }
+
+      .document-select-row select {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .refresh-button {
+        min-height: 42px;
+        padding: 0 12px;
+        border: 1px solid #e1e6ef;
+        background: #fff;
+        color: #465269;
+        font-size: 0.82rem;
+      }
+
+      .refresh-button:hover:not(:disabled) {
+        background: #f6f7fa;
+        color: #26334b;
+      }
+
+      .drop-zone {
+        position: relative;
+        display: flex;
+        min-height: 150px;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 5px;
+        padding: 14px;
+        border: 1.5px dashed #cbd5e7;
+        border-radius: 14px;
+        background: #fafbfe;
+        color: #26334b;
+        cursor: pointer;
+        text-align: center;
+        transition:
+          border-color 150ms ease,
+          background 150ms ease,
+          box-shadow 150ms ease;
+      }
+
+      .drop-zone:hover,
+      .drop-zone.is-dragging,
+      .drop-zone:focus-within {
+        border-color: #6685e8;
+        background: #f5f7ff;
+        box-shadow: 0 0 0 4px rgb(82 120 232 / 10%);
+      }
+
+      .upload-icon {
+        display: grid;
+        width: 36px;
+        height: 36px;
+        margin-bottom: 2px;
+        place-items: center;
+        border: 1px solid #e1e8fb;
+        border-radius: 13px;
+        background: #fff;
+        color: #315bd6;
+        font-size: 1.45rem;
+        font-weight: 500;
+      }
+
+      .drop-zone strong {
+        font-size: 0.92rem;
+      }
+
+      .drop-zone small,
+      .upload-hint {
+        color: #7a8497;
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+      }
+
+      .selected-file {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+        padding: 11px 12px;
+        border: 1px solid #e7ebf3;
+        border-radius: 10px;
+        background: #fbfcfe;
+      }
+
+      .file-badge {
+        display: grid;
+        width: 34px;
+        height: 38px;
+        flex: 0 0 auto;
+        place-items: center;
+        border-radius: 8px;
+        background: #eef2ff;
+        color: #405fca;
+        font-size: 0.62rem;
+        font-weight: 800;
+      }
+
+      .selected-file-name {
+        min-width: 0;
+        flex: 1;
+        color: #344057;
+        font-size: 0.84rem;
+        overflow-wrap: anywhere;
+      }
+
+      .icon-button {
+        min-height: 32px;
+        padding: 0 9px;
+        border: 1px solid #e1e6ef;
+        background: #fff;
+        color: #68748a;
+        font-size: 0.78rem;
+      }
+
+      .icon-button:hover:not(:disabled) {
+        background: #f6f7fa;
+        color: #26334b;
+      }
+
+      .form-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .upload-hint {
+        margin: 0;
+      }
+
+      .hint {
+        margin: 0;
+        color: #7a8497;
+        font-size: 0.82rem;
+      }
+
+      button {
+        display: inline-flex;
+        min-height: 38px;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 0 13px;
+        border: 0;
+        border-radius: 10px;
+        background: #315bd6;
+        color: #fff;
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 700;
+        transition:
+          background 150ms ease,
+          transform 150ms ease;
+      }
+
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+        background: #264dc0;
+      }
+
+      button:focus-visible {
+        outline: 3px solid #aebffc;
+        outline-offset: 3px;
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.72;
+      }
+
+      .spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 700ms linear infinite;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .error {
+        margin: 16px 0 0;
+        padding: 12px 14px;
+        border: 1px solid #f3c7c7;
+        border-radius: 10px;
+        background: #fff5f5;
+        color: #a52c2c;
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .notice {
+        margin: 14px 0 0;
+        padding: 12px 13px;
+        border: 1px solid #cce8d7;
+        border-radius: 10px;
+        background: #f2fbf5;
+        color: #27623e;
+        font-size: 0.86rem;
+        line-height: 1.5;
+      }
+
+      .notice.is-duplicate {
+        border-color: #e4dfc4;
+        background: #fffdf4;
+        color: #756526;
+      }
+
+      .results {
+        display: grid;
+        gap: 12px;
+        margin-top: 12px;
+      }
+
+      .answer-panel {
+        margin-top: 12px;
+      }
+
+      .answer-card,
+      .sources {
+        padding: 16px;
+      }
+
+      .section-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 10px;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: 1rem;
+        letter-spacing: -0.015em;
+      }
+
+      .answer-text {
+        margin: 0;
+        color: #303b50;
+        font-size: 0.98rem;
+        line-height: 1.75;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .source-count {
+        color: #7a8497;
+        font-size: 0.82rem;
+      }
+
+      .source-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+        gap: 9px;
+      }
+
+      .source-item {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid #e8ecf3;
+        border-radius: 12px;
+        background: #fbfcfe;
+      }
+
+      .source-title {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 700;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+
+      .source-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px 10px;
+        margin-top: 5px;
+        color: #69758b;
+        font-size: 0.8rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+
+      .source-content {
+        margin: 12px 0 0;
+        padding-top: 11px;
+        border-top: 1px solid #e8ecf3;
+        color: #465269;
+        font-size: 0.88rem;
+        line-height: 1.65;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      @media (max-width: 760px) {
+        .workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .upload-panel {
+          min-height: 0;
+        }
+
+        .upload-panel .drop-zone {
+          min-height: 132px;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .shell {
+          width: min(100% - 20px, 1480px);
+          padding-top: 18px;
+        }
+
+        .workspace-panel,
+        .answer-card,
+        .sources {
+          padding: 13px;
+        }
+
+        .form-footer {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        button {
+          width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header>
+        <p class="eyebrow">Research Paper Assistant</p>
+        <h1>Ask your research papers</h1>
+        <p class="intro">
+          Ask a question and get an answer grounded in the most relevant
+          passages from your indexed papers.
+        </p>
+      </header>
+
+      <section class="workspace" aria-label="Research paper tools">
+        <section
+          class="panel workspace-panel upload-panel"
+          aria-labelledby="upload-heading"
+        >
+          <div class="panel-heading">
+            <span class="step" aria-hidden="true">01</span>
+            <div>
+              <h2 id="upload-heading">Upload PDF</h2>
+              <p>Add a paper to your library.</p>
+            </div>
+          </div>
+
+          <form id="upload-form">
+            <label id="drop-zone" class="drop-zone" for="pdf-file">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <strong id="drop-title">Drop PDF or browse</strong>
+              <small>PDF · Max 15 MB</small>
+              <input
+                id="pdf-file"
+                class="visually-hidden"
+                name="file"
+                type="file"
+                accept="application/pdf,.pdf"
+                required
+              />
+            </label>
+
+            <div id="selected-file" class="selected-file" hidden>
+              <span class="file-badge" aria-hidden="true">PDF</span>
+              <span id="selected-file-name" class="selected-file-name"></span>
+              <button
+                id="clear-file"
+                class="icon-button"
+                type="button"
+                aria-label="Remove selected PDF"
+              >
+                Remove
+              </button>
+            </div>
+
+            <div class="form-footer">
+              <p class="upload-hint">One PDF per upload.</p>
+              <button id="upload-button" type="submit" disabled>
+                <span id="upload-button-label">Upload</span>
+                <span
+                  id="upload-spinner"
+                  class="spinner"
+                  aria-hidden="true"
+                  hidden
+                ></span>
+              </button>
+            </div>
+            <p id="upload-error" class="error" role="alert" hidden></p>
+            <p id="upload-notice" class="notice" role="status" hidden></p>
+          </form>
+        </section>
+
+        <div class="right-stack">
+          <section
+            class="panel workspace-panel"
+            aria-labelledby="select-heading"
+          >
+            <div class="panel-heading">
+              <span class="step" aria-hidden="true">02</span>
+              <div>
+                <h2 id="select-heading">Select paper</h2>
+                <p>Choose an indexed PDF.</p>
+              </div>
+            </div>
+            <div class="document-select-row">
+              <select id="document-select" name="documentId" required disabled>
+                <option value="">Loading…</option>
+              </select>
+              <button
+                id="refresh-documents"
+                class="refresh-button"
+                type="button"
+                aria-label="Refresh papers"
+                title="Refresh papers"
+              >
+                Refresh
+              </button>
+            </div>
+            <p
+              id="document-status"
+              class="upload-hint"
+              role="status"
+              hidden
+            ></p>
+          </section>
+
+          <section
+            class="panel workspace-panel"
+            aria-labelledby="question-heading"
+          >
+            <div class="panel-heading">
+              <span class="step" aria-hidden="true">03</span>
+              <div>
+                <h2 id="question-heading">Ask a question</h2>
+                <p>Search within the selected paper.</p>
+              </div>
+            </div>
+
+            <form id="question-form">
+              <label for="query">Question</label>
+              <textarea
+                id="query"
+                name="query"
+                placeholder="Enter your question"
+                required
+              ></textarea>
+              <div class="form-footer">
+                <p class="hint">Results use the selected paper only.</p>
+                <button id="submit-button" type="submit" disabled>
+                  <span id="button-label">Ask</span>
+                  <span
+                    id="ask-spinner"
+                    class="spinner"
+                    aria-hidden="true"
+                    hidden
+                  ></span>
+                </button>
+              </div>
+              <p id="error-message" class="error" role="alert" hidden></p>
+            </form>
+
+            <p
+              id="status-message"
+              class="hint"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+          </section>
+        </div>
+      </section>
+
+      <article id="answer-panel" class="panel answer-card answer-panel" hidden>
+        <div class="section-heading">
+          <h2>Answer</h2>
+        </div>
+        <p id="answer-text" class="answer-text"></p>
+      </article>
+
+      <section
+        id="matched-results"
+        class="results"
+        aria-label="Vector matched results"
+        hidden
+      >
+        <section class="panel sources" aria-labelledby="sources-heading">
+          <div class="section-heading">
+            <h2 id="sources-heading">Matched passages</h2>
+            <span id="source-count" class="source-count"></span>
+          </div>
+          <div id="source-list" class="source-list"></div>
+        </section>
+      </section>
+    </main>
+
+    <script defer src="/vendor/katex/katex.min.js"></script>
+    <script defer src="/vendor/katex/contrib/auto-render.min.js"></script>
+    <script>
+      const uploadForm = document.querySelector('#upload-form');
+      const pdfInput = document.querySelector('#pdf-file');
+      const dropZone = document.querySelector('#drop-zone');
+      const dropTitle = document.querySelector('#drop-title');
+      const selectedFile = document.querySelector('#selected-file');
+      const selectedFileName = document.querySelector('#selected-file-name');
+      const clearFileButton = document.querySelector('#clear-file');
+      const uploadButton = document.querySelector('#upload-button');
+      const uploadSpinner = document.querySelector('#upload-spinner');
+      const uploadError = document.querySelector('#upload-error');
+      const uploadNotice = document.querySelector('#upload-notice');
+      const form = document.querySelector('#question-form');
+      const documentSelect = document.querySelector('#document-select');
+      const documentStatus = document.querySelector('#document-status');
+      const refreshDocumentsButton =
+        document.querySelector('#refresh-documents');
+      const queryInput = document.querySelector('#query');
+      const submitButton = document.querySelector('#submit-button');
+      const askSpinner = document.querySelector('#ask-spinner');
+      const errorMessage = document.querySelector('#error-message');
+      const statusMessage = document.querySelector('#status-message');
+      const answerPanel = document.querySelector('#answer-panel');
+      const matchedResults = document.querySelector('#matched-results');
+      const answerText = document.querySelector('#answer-text');
+      const sourceCount = document.querySelector('#source-count');
+      const sourceList = document.querySelector('#source-list');
+
+      function updateQuestionButton() {
+        submitButton.disabled =
+          !documentSelect.value || form.hasAttribute('aria-busy');
+      }
+
+      function addTextElement(parent, tagName, className, text) {
+        const element = document.createElement(tagName);
+        element.className = className;
+        element.textContent = text;
+        parent.append(element);
+        return element;
+      }
+
+      async function loadDocuments(selectedDocumentId) {
+        const previousSelection = selectedDocumentId || documentSelect.value;
+        documentSelect.disabled = true;
+        refreshDocumentsButton.disabled = true;
+        documentStatus.hidden = false;
+        documentStatus.textContent = 'Loading indexed papers…';
+
+        try {
+          const response = await fetch('/ai/documents');
+          const payload = await response.json();
+          if (!response.ok) {
+            throw new Error(payload.error || 'Could not load indexed papers.');
+          }
+          if (!Array.isArray(payload.documents)) {
+            throw new Error('The server returned an unexpected document list.');
+          }
+
+          documentSelect.replaceChildren();
+          if (payload.documents.length === 0) {
+            documentSelect.add(new Option('No indexed papers yet', ''));
+            documentSelect.disabled = true;
+            documentStatus.textContent =
+              'Upload a PDF to add it to your searchable papers.';
+            updateQuestionButton();
+            return;
+          }
+
+          documentSelect.add(new Option('Select a research paper…', ''));
+          for (const document of payload.documents) {
+            if (
+              typeof document.documentId !== 'string' ||
+              typeof document.source !== 'string' ||
+              typeof document.chunkCount !== 'number'
+            ) {
+              throw new Error('The server returned an invalid document entry.');
+            }
+
+            const option = new Option(
+              `${document.source} · ${document.chunkCount} ${document.chunkCount === 1 ? 'chunk' : 'chunks'}`,
+              document.documentId,
+            );
+            option.title = document.title || document.source;
+            documentSelect.add(option);
+          }
+
+          const hasPreviousSelection = payload.documents.some(
+            (document) => document.documentId === previousSelection,
+          );
+          documentSelect.value = hasPreviousSelection ? previousSelection : '';
+          documentSelect.disabled = false;
+          documentStatus.textContent = `${payload.documents.length} indexed ${payload.documents.length === 1 ? 'paper' : 'papers'} available.`;
+          updateQuestionButton();
+          return true;
+        } catch (error) {
+          documentSelect.replaceChildren(
+            new Option('Could not load indexed papers', ''),
+          );
+          documentSelect.disabled = true;
+          documentStatus.textContent =
+            error instanceof Error ? error.message : 'Could not load papers.';
+          updateQuestionButton();
+          return false;
+        } finally {
+          refreshDocumentsButton.disabled = false;
+        }
+      }
+
+      documentSelect.addEventListener('change', () => {
+        answerPanel.hidden = true;
+        matchedResults.hidden = true;
+        updateQuestionButton();
+      });
+
+      refreshDocumentsButton.addEventListener('click', () => {
+        void loadDocuments();
+      });
+
+      function selectPdf(file) {
+        uploadError.hidden = true;
+        uploadNotice.hidden = true;
+        uploadNotice.classList.remove('is-duplicate');
+
+        if (!file) {
+          return;
+        }
+        if (
+          file.type !== 'application/pdf' &&
+          !file.name.toLowerCase().endsWith('.pdf')
+        ) {
+          uploadError.textContent = 'Choose a PDF document.';
+          uploadError.hidden = false;
+          pdfInput.value = '';
+          return;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+          uploadError.textContent = 'PDF must be 15 MB or smaller.';
+          uploadError.hidden = false;
+          pdfInput.value = '';
+          return;
+        }
+
+        selectedFileName.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+        selectedFile.hidden = false;
+        dropTitle.textContent = 'Choose a different PDF';
+        uploadButton.disabled = false;
+      }
+
+      pdfInput.addEventListener('change', () => {
+        selectPdf(pdfInput.files?.[0]);
+      });
+
+      clearFileButton.addEventListener('click', () => {
+        pdfInput.value = '';
+        selectedFile.hidden = true;
+        selectedFileName.textContent = '';
+        dropTitle.textContent = 'Drop a PDF here or browse files';
+        uploadButton.disabled = true;
+        uploadError.hidden = true;
+        uploadNotice.hidden = true;
+        pdfInput.focus();
+      });
+
+      for (const eventName of ['dragenter', 'dragover']) {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.classList.add('is-dragging');
+        });
+      }
+
+      for (const eventName of ['dragleave', 'drop']) {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.classList.remove('is-dragging');
+        });
+      }
+
+      dropZone.addEventListener('drop', (event) => {
+        const [file] = event.dataTransfer?.files ?? [];
+        if (!file) {
+          return;
+        }
+
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        pdfInput.files = transfer.files;
+        selectPdf(file);
+      });
+
+      function renderSources(results) {
+        sourceList.replaceChildren();
+        sourceCount.textContent = `${results.length} ${results.length === 1 ? 'passage' : 'passages'}`;
+
+        for (const result of results) {
+          const chunk = result.chunk;
+          const article = document.createElement('article');
+          article.className = 'source-item';
+
+          addTextElement(
+            article,
+            'h3',
+            'source-title',
+            chunk.title || chunk.metadata?.source || 'Retrieved passage',
+          );
+
+          const metadata = document.createElement('div');
+          metadata.className = 'source-meta';
+
+          if (chunk.metadata?.source) {
+            addTextElement(metadata, 'span', '', chunk.metadata.source);
+          }
+          if (Array.isArray(chunk.headings) && chunk.headings.length > 0) {
+            addTextElement(metadata, 'span', '', chunk.headings.join(' › '));
+          }
+          if (typeof result.distance === 'number') {
+            addTextElement(
+              metadata,
+              'span',
+              '',
+              `Distance: ${result.distance.toFixed(3)}`,
+            );
+          }
+          article.append(metadata);
+
+          if (chunk.content) {
+            addTextElement(article, 'p', 'source-content', chunk.content);
+          }
+
+          sourceList.append(article);
+        }
+      }
+
+      uploadForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const file = pdfInput.files?.[0];
+        if (!file) {
+          uploadError.textContent = 'Choose a PDF file to upload.';
+          uploadError.hidden = false;
+          return;
+        }
+
+        uploadError.hidden = true;
+        uploadNotice.hidden = true;
+        uploadButton.disabled = true;
+        uploadSpinner.hidden = false;
+        uploadNotice.textContent = 'Indexing…';
+        uploadNotice.hidden = false;
+        uploadForm.setAttribute('aria-busy', 'true');
+
+        try {
+          const response = await fetch('/ai/ingest', {
+            method: 'POST',
+            body: new FormData(uploadForm),
+          });
+          const payload = await response.json();
+
+          if (!response.ok) {
+            throw new Error(payload.error || 'The PDF could not be indexed.');
+          }
+          if (
+            typeof payload.message !== 'string' ||
+            typeof payload.duplicate !== 'boolean'
+          ) {
+            throw new Error('The server returned an unexpected response.');
+          }
+
+          uploadNotice.textContent = payload.duplicate
+            ? payload.message
+            : `${payload.message} ${payload.chunks} chunks are ready for questions.`;
+          uploadNotice.classList.toggle('is-duplicate', payload.duplicate);
+          uploadNotice.hidden = false;
+          await loadDocuments(payload.documentId);
+          pdfInput.value = '';
+          selectedFile.hidden = true;
+          selectedFileName.textContent = '';
+          dropTitle.textContent = 'Drop a PDF here or browse files';
+        } catch (error) {
+          uploadNotice.hidden = true;
+          uploadError.textContent =
+            error instanceof Error ? error.message : 'Something went wrong.';
+          uploadError.hidden = false;
+        } finally {
+          uploadButton.disabled = !pdfInput.files?.length;
+          uploadSpinner.hidden = true;
+          uploadForm.removeAttribute('aria-busy');
+        }
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const query = queryInput.value.trim();
+        const documentId = documentSelect.value;
+        if (!documentId) {
+          documentSelect.focus();
+          documentStatus.textContent =
+            'Choose a paper before asking a question.';
+          documentStatus.hidden = false;
+          return;
+        }
+        if (!query) {
+          queryInput.focus();
+          return;
+        }
+
+        errorMessage.hidden = true;
+        errorMessage.textContent = '';
+        statusMessage.hidden = false;
+        statusMessage.textContent = 'Searching your papers…';
+        askSpinner.hidden = false;
+        form.setAttribute('aria-busy', 'true');
+        updateQuestionButton();
+
+        try {
+          const response = await fetch('/ai/rag', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, documentId }),
+          });
+          const payload = await response.json();
+
+          if (!response.ok) {
+            throw new Error(
+              payload.error || 'The question could not be answered.',
+            );
+          }
+          if (
+            typeof payload.answer !== 'string' ||
+            !Array.isArray(payload.results)
+          ) {
+            throw new Error('The server returned an unexpected response.');
+          }
+          if (documentSelect.value !== documentId) {
+            answerPanel.hidden = true;
+            matchedResults.hidden = true;
+            statusMessage.textContent =
+              'The selected paper changed while answering. Submit your question again.';
+            return;
+          }
+
+          answerText.textContent = payload.answer;
+          renderMathInElement(answerText, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '\\[', right: '\\]', display: true },
+              { left: '\\(', right: '\\)', display: false },
+              { left: '$', right: '$', display: false },
+            ],
+            throwOnError: false,
+          });
+          renderSources(payload.results);
+          answerPanel.hidden = false;
+          matchedResults.hidden = false;
+          statusMessage.textContent = 'Answer ready.';
+        } catch (error) {
+          statusMessage.hidden = true;
+          errorMessage.textContent =
+            error instanceof Error ? error.message : 'Something went wrong.';
+          errorMessage.hidden = false;
+        } finally {
+          askSpinner.hidden = true;
+          form.removeAttribute('aria-busy');
+          updateQuestionButton();
+        }
+      });
+
+      void loadDocuments();
+    </script>
+  </body>
+</html>

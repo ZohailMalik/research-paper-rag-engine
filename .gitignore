@@ -11,6 +11,9 @@ package-lock.json
 dist/
 build/
 
+# Uploaded PDFs
+uploads/
+
 # Logs
 *.log
 npm-debug.log*

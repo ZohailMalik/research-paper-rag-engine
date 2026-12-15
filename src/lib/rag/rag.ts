@@ -28,12 +28,22 @@ class Rag {
    * @param limit How many chunks to retrieve as context, at most.
    * @returns The retrieved chunks and Gemini's answer.
    */
-  public async ask(query: string, limit?: number): Promise<RagAnswer> {
+  public async ask(
+    query: string,
+    limit?: number,
+    documentId?: string,
+  ): Promise<RagAnswer> {
     if (typeof query !== 'string' || !query.trim()) {
       throw new Error('query must be a non-empty string.');
     }
+    if (
+      documentId !== undefined &&
+      (typeof documentId !== 'string' || !documentId.trim())
+    ) {
+      throw new Error('documentId must be a non-empty string when provided.');
+    }
 
-    const results = await vectorDb.search(query, limit);
+    const results = await vectorDb.search(query, limit, documentId);
     const context = this.buildContext(results);
     const prompt = this.buildPrompt(context, query);
     const answer = await geminiChat.chat(prompt);
