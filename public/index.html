@@ -802,7 +802,7 @@
       }
 
       async function loadDocuments(selectedDocumentId) {
-        const previousSelection = selectedDocumentId || documentSelect.value;
+        const previousSelection = documentSelect.value || selectedDocumentId;
         documentSelect.disabled = true;
         refreshDocumentsButton.disabled = true;
         documentStatus.hidden = false;
@@ -838,10 +838,7 @@
               throw new Error('The server returned an invalid document entry.');
             }
 
-            const option = new Option(
-              `${document.source} · ${document.chunkCount} ${document.chunkCount === 1 ? 'chunk' : 'chunks'}`,
-              document.documentId,
-            );
+            const option = new Option(document.source, document.documentId);
             option.title = document.title || document.source;
             documentSelect.add(option);
           }
