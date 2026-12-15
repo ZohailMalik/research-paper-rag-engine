@@ -6,6 +6,9 @@ const WEAVIATE_HOST = process.env.WEAVIATE_HOST ?? 'localhost';
 const WEAVIATE_PORT = Number(process.env.WEAVIATE_PORT ?? 8080);
 const COLLECTION_NAME =
   process.env.WEAVIATE_COLLECTION_NAME ?? 'RagResearchPaper';
+const WEAVIATE_MODE = (process.env.WEAVIATE_MODE ?? '').toLowerCase();
+const WEAVIATE_CLOUD_URL = process.env.WEAVIATE_CLOUD_URL ?? '';
+const WEAVIATE_CLOUD_API_KEY = process.env.WEAVIATE_CLOUD_API_KEY ?? '';
 
 // Mirrors the Chunk interface (chunk.ts). Chunk.id is stored as `chunkId`
 // rather than `id` — Weaviate reserves the `id` property name for the
@@ -35,6 +38,12 @@ export interface StoredChunk {
   chunk: Omit<Chunk, 'id'> & { chunkId: string };
 }
 
+enum EWeaviateMode {
+  Cloud = 'cloud',
+  Local = 'local',
+}
+type TWeaviateMode = EWeaviateMode.Cloud | EWeaviateMode.Local;
+
 /**
  * VectorDb wraps a Weaviate client connection for storing and searching
  * document chunk embeddings, all within a single collection named
@@ -45,19 +54,69 @@ class VectorDb {
   private clientPromise: Promise<WeaviateClient> | null = null;
 
   /**
+   * Opens a connection to the local Dockerized Weaviate instance.
+   * @returns A promise resolving to the local Weaviate client.
+   */
+  private connectToLocalWeaviate(): Promise<WeaviateClient> {
+    return weaviate.connectToLocal({
+      host: WEAVIATE_HOST,
+      port: WEAVIATE_PORT,
+    });
+  }
+
+  /**
+   * Opens a connection to the Weaviate Cloud cluster using the configured API key.
+   * @returns A promise resolving to the cloud Weaviate client.
+   */
+  private connectToCloudWeaviate(): Promise<WeaviateClient> {
+    if (!WEAVIATE_CLOUD_URL || !WEAVIATE_CLOUD_API_KEY) {
+      throw new Error(
+        'WEAVIATE_CLOUD_URL and WEAVIATE_CLOUD_API_KEY must be set when WEAVIATE_MODE=cloud.',
+      );
+    }
+
+    return weaviate.connectToWeaviateCloud(WEAVIATE_CLOUD_URL, {
+      authCredentials: new weaviate.ApiKey(WEAVIATE_CLOUD_API_KEY),
+    });
+  }
+
+  /**
    * Lazily initializes and returns the shared Weaviate client connection.
    * @returns A promise resolving to the connected client.
    */
   private getClient(): Promise<WeaviateClient> {
+    if (
+      !WEAVIATE_MODE ||
+      (WEAVIATE_MODE !== EWeaviateMode.Cloud &&
+        WEAVIATE_MODE !== EWeaviateMode.Local)
+    ) {
+      throw new Error(
+        'WEAVIATE_MODE environment variable is not set. Must be "cloud" or "local".',
+      );
+    }
+
     if (!this.clientPromise) {
-      this.clientPromise = weaviate
-        .connectToLocal({ host: WEAVIATE_HOST, port: WEAVIATE_PORT })
-        .catch((err) => {
+      const mapToWeaviateConnectionMethod = (
+        WEAVIATE_CONNECTION_MODE: TWeaviateMode,
+      ): Promise<WeaviateClient> => {
+        const connectionMethods: Record<string, () => Promise<WeaviateClient>> =
+          {
+            [EWeaviateMode.Cloud]: () => this.connectToCloudWeaviate(),
+            [EWeaviateMode.Local]: () => this.connectToLocalWeaviate(),
+          };
+
+        return connectionMethods[WEAVIATE_CONNECTION_MODE]().catch((err) => {
           // Allow a future call to retry instead of caching the failure forever.
           this.clientPromise = null;
           throw err;
         });
+      };
+
+      this.clientPromise = mapToWeaviateConnectionMethod(
+        WEAVIATE_MODE as TWeaviateMode,
+      );
     }
+
     return this.clientPromise;
   }
 
